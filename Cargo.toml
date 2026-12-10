@@ -14,7 +14,7 @@ name = "viper_fps"
 crate-type = ["cdylib"]
 
 [dependencies]
-viper = { path = "../../crates/viper" }
+viper = { git = "https://github.com/viper-community/viper", rev = "5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec" }
 
 [profile.dev]
 panic = "abort"

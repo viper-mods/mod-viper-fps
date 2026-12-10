@@ -1,0 +1,9 @@
+# What the VIper marketplace needs to know about this mod. The version is the one in Cargo.toml.
+id = "viper-fps"
+dll = "viper_fps.dll"
+name = "Viper FPS"
+description = "A performance mod for GTA VI on VIper. It shows your FPS and frame-time graph on screen, tracks 1% lows and stutter, and can automatically drop or raise visual quality to hold your target frame rate. It also logs hitches with map locations, runs benchmarks, and gives tips on what's costing you frames."
+license = "GPL-3.0-or-later"
+abi = 2
+upstream = "https://github.com/Squirtles/viper-fps-framework"
+ui = "viper_fps.ui.html"

@@ -1,30 +1,11 @@
 @echo off
 rem Builds viper_fps.dll on Windows. Needs Rust (rustup). Double-click it.
-rem The mod must sit at <viper repo>\mods\fps-framework. If this copy is somewhere else, the
-rem script looks for the repo (viper-main next to this folder, or in Downloads), copies the mod
-rem into it and builds there.
 setlocal
 cd /d "%~dp0"
 where cargo >nul 2>nul || (echo Rust not found. Install from https://rustup.rs and re-run. & pause & exit /b 1)
-
-if exist "..\..\crates\viper\Cargo.toml" goto :build
-set "REPO="
-for %%R in ("%~dp0..\viper-main" "%~dp0..\..\viper-main" "%USERPROFILE%\Downloads\viper-main" "%USERPROFILE%\Downloads\viper-main\viper-main") do (
-  if not defined REPO if exist "%%~R\crates\viper\Cargo.toml" set "REPO=%%~fR"
-)
-if not defined REPO (
-  echo Can't find the VIper repo. Unzip viper-main.zip, put this folder at viper-main\mods\fps-framework, run again.
-  pause & exit /b 1
-)
-echo Mod is outside the repo; copying it to %REPO%\mods\fps-framework
-xcopy /e /i /y /q "%~dp0." "%REPO%\mods\fps-framework" >nul
-cd /d "%REPO%\mods\fps-framework"
-
-:build
 rustup target add x86_64-pc-windows-msvc
-for %%I in ("%cd%\..\..") do set "ROOT=%%~fI"
-rem Keep local paths (your user name) out of the DLL, like the repo's build.sh does.
-cargo build --release --config "target.x86_64-pc-windows-msvc.rustflags=['--remap-path-prefix=%USERPROFILE%=~', '--remap-path-prefix=%ROOT%=viper']"
+rem Keep local paths (your user name) out of the DLL.
+cargo build --release --locked --config "target.x86_64-pc-windows-msvc.rustflags=['-C', 'link-arg=/NOENTRY', '-C', 'link-arg=/NODEFAULTLIB', '-C', 'link-arg=/DYNAMICBASE', '--remap-path-prefix=%USERPROFILE%=~']"
 if errorlevel 1 (echo Build failed. & pause & exit /b 1)
 if not exist dist mkdir dist
 copy /y target\x86_64-pc-windows-msvc\release\viper_fps.dll dist\ >nul

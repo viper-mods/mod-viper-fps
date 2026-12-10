@@ -47,10 +47,16 @@ menu.
 
 ## Build
 
-You need Rust (rustup). The mod has to sit at `<viper repo>\mods\fps-framework`.
+You need Rust (rustup) with the `x86_64-pc-windows-msvc` target. `Cargo.toml` takes VIper from
+GitHub, pinned by commit, so the mod builds on its own:
 
-- **Windows:** double-click `build.bat`. It writes `dist\viper_fps.dll`.
-- **Any OS:** from the repo root, run `./build.sh mods/fps-framework`. It writes `dist/viper_fps.dll`.
+```sh
+rustup target add x86_64-pc-windows-msvc
+cargo build --release --locked
+```
+
+The DLL is `target/x86_64-pc-windows-msvc/release/viper_fps.dll`. On Windows, `build.bat` does the
+same and copies the files to `dist\`.
 
 Copy `viper_fps.dll`, `viper_fps.ui.html` and `viper_fps.toml` into the game's `mods` folder. You
 can also drop the DLL into `hotreload\` while the game runs.
@@ -75,3 +81,11 @@ your 1% low so frames come evenly.
 - Only one timecycle modifier is active at a time. A tier other than ULTRA replaces filters from
   other mods, such as the `filters` example. Turn on "Keep game post-FX" to stop that.
 - Defaults change nothing: tier ULTRA with auto-tune off. You opt in.
+
+## Releasing
+
+The VIper store builds every release from this repository on GitHub Actions. Bump `version` in
+`Cargo.toml`, add a `## v<version>` section to `CHANGELOG.md`, and merge the change into `main`
+through a pull request. See
+[docs/mod-repos.md](https://github.com/viper-community/viper/blob/main/docs/mod-repos.md).
+Don't edit `.github/` or `CODEOWNERS`: they come from the VIper template.
