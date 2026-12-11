@@ -11,6 +11,7 @@ use viper::menu::Event;
 use viper::{Game, Menu, MenuHandler, Page, Result, Row};
 
 use crate::fw::Core;
+use crate::TR;
 use crate::tiers::{self, TIERS};
 
 pub type Shared = Rc<RefCell<Core>>;
@@ -34,7 +35,7 @@ const DENSITIES: [Option<f32>; 7] = [None, Some(1.0), Some(0.75), Some(0.5), Som
 const RADII: [f32; 6] = [150.0, 200.0, 300.0, 400.0, 600.0, 900.0];
 
 fn dens(d: Option<f32>) -> String {
-    d.map_or_else(|| String::from("by tier"), |v| format!("{:.0}%", v * 100.0))
+    d.map_or_else(|| TR.t("common.by_tier"), |v| format!("{:.0}%", v * 100.0))
 }
 
 fn next_density(d: Option<f32>) -> Option<f32> {
@@ -50,114 +51,137 @@ fn rows(id: u32, c: &Core, now: u64) -> Vec<Row> {
     let cfg = &c.cfg;
     match id {
         MAIN => vec![
-            Row::toggle("Overlay", cfg.overlay).description("FPS, frame times, lows and tier on screen"),
-            Row::toggle("Frame-time graph", cfg.graph),
-            Row::toggle("Full stats", cfg.full).description("Median, P99, jitter, stutter, hitches, pools, mod cost"),
-            Row::toggle("Tip line", cfg.tips).description("The top insight on the overlay"),
-            Row::toggle("Auto-tune", cfg.auto).description("Steps the quality tier to hold the target FPS"),
-            Row::submenu("Target FPS").detail(format!("{:.0}", cfg.target_fps)),
-            Row::submenu("Quality tier").detail(TIERS[c.tier].name),
-            Row::submenu("Auto-tune range").detail(format!("{}-{}", TIERS[cfg.best].name, TIERS[cfg.worst].name)),
-            Row::submenu("World and density"),
-            Row::submenu("Stutter and flicker"),
-            Row::submenu("Insights").detail(format!("{}", c.insights.len())),
-            Row::submenu("Benchmark").detail(c.last_bench.clone().unwrap_or_default()),
-            Row::submenu("Overlay position"),
-            Row::submenu("Live stats"),
-            Row::action("Reset stats"),
-            Row::action("Save settings").description("Writes mods\\viper_fps\\settings.toml"),
-            Row::action("Reload perf.xml").description("Re-reads mods\\viper_fps\\perf.xml (or the built-in one)"),
-            Row::action("Restore game defaults").description("Tier ULTRA, no overrides, auto-tune off"),
+            Row::toggle(TR.t("menu.overlay"), cfg.overlay).description(TR.t("menu.overlay_desc")),
+            Row::toggle(TR.t("menu.graph"), cfg.graph),
+            Row::toggle(TR.t("menu.full"), cfg.full).description(TR.t("menu.full_desc")),
+            Row::toggle(TR.t("menu.tips"), cfg.tips).description(TR.t("menu.tips_desc")),
+            Row::toggle(TR.t("menu.auto"), cfg.auto).description(TR.t("menu.auto_desc")),
+            Row::submenu(TR.t("menu.target")).detail(format!("{:.0}", cfg.target_fps)),
+            Row::submenu(TR.t("menu.tier")).detail(TIERS[c.tier].name),
+            Row::submenu(TR.t("menu.range")).detail(format!("{}-{}", TIERS[cfg.best].name, TIERS[cfg.worst].name)),
+            Row::submenu(TR.t("menu.world")),
+            Row::submenu(TR.t("menu.stutter")),
+            Row::submenu(TR.t("menu.insights")).detail(format!("{}", c.insights.len())),
+            Row::submenu(TR.t("menu.bench")).detail(c.last_bench.clone().unwrap_or_default()),
+            Row::submenu(TR.t("menu.layout")),
+            Row::submenu(TR.t("menu.stats")),
+            Row::action(TR.t("menu.reset_stats")),
+            Row::action(TR.t("menu.save")).description(TR.f("menu.save_desc", &[("path", "mods\\viper_fps\\settings.toml")])),
+            Row::action(TR.t("menu.reload")).description(TR.f("menu.reload_desc", &[("path", "mods\\viper_fps\\perf.xml")])),
+            Row::action(TR.t("menu.restore")).description(TR.t("menu.restore_desc")),
         ],
         INSIGHTS => {
             let mut r: Vec<Row> = c.insights.iter().map(|i| Row::action(i.title.clone()).description(i.action.clone())).collect();
             if r.is_empty() {
-                r.push(Row::action("No insights yet").description("Play a while; data builds across sessions"));
+                r.push(Row::action(TR.t("insights.none")).description(TR.t("insights.none_desc")));
             }
-            r.push(Row::action("Write report now").description("mods\\viper_fps\\insights\\insights.txt"));
-            r.push(Row::action("Reset insight data").description("Forget every session so far"));
+            r.push(Row::action(TR.t("insights.write")).description("mods\\viper_fps\\insights\\insights.txt"));
+            r.push(Row::action(TR.t("insights.reset")).description(TR.t("insights.reset_desc")));
             r
         }
         STUTTER => vec![
-            Row::toggle("Hitch damper", cfg.damper).description("3 hitches in 6 s: traffic to 55% for 25 s, then back"),
-            Row::toggle("Speed guard", cfg.speed_guard).description("Traffic to 70% while driving over 90 km/h (streaming)"),
-            Row::toggle("Smooth tier fades", cfg.smooth).description("Post-FX fade over 1.5 s instead of popping"),
-            Row::toggle("Safe culling", cfg.safe_cull).description("Culler removes only what the camera can't see"),
-            Row::toggle("Adaptive hitch detect", cfg.adaptive_hitch).description("A hitch must also be 2x the recent median frame"),
-            Row::action("Hitch threshold").detail(format!("{:.0} ms", cfg.spike_ms)),
-            Row::action("Overlay refresh").detail(format!("{} ms", cfg.overlay_ms)).description("Slower refresh = calmer numbers, less UI work"),
-            Row::action("Status").detail(if c.damping(now) { String::from("DAMPING") } else if c.scale < 0.999 { String::from("SPEED GUARD") } else { String::from("normal") }),
+            Row::toggle(TR.t("stutter.damper"), cfg.damper).description(TR.t("stutter.damper_desc")),
+            Row::toggle(TR.t("stutter.speed_guard"), cfg.speed_guard).description(TR.t("stutter.speed_guard_desc")),
+            Row::toggle(TR.t("stutter.smooth"), cfg.smooth).description(TR.t("stutter.smooth_desc")),
+            Row::toggle(TR.t("stutter.safe_cull"), cfg.safe_cull).description(TR.t("stutter.safe_cull_desc")),
+            Row::toggle(TR.t("stutter.adaptive"), cfg.adaptive_hitch).description(TR.t("stutter.adaptive_desc")),
+            Row::action(TR.t("stutter.threshold")).detail(format!("{:.0} ms", cfg.spike_ms)),
+            Row::action(TR.t("stutter.refresh")).detail(format!("{} ms", cfg.overlay_ms)).description(TR.t("stutter.refresh_desc")),
+            Row::action(TR.t("stutter.status")).detail(TR.t(if c.damping(now) {
+                "stutter.status_damping"
+            } else if c.scale < 0.999 {
+                "stutter.status_speed_guard"
+            } else {
+                "stutter.status_normal"
+            })),
         ],
         TIER => TIERS
             .iter()
             .enumerate()
             .map(|(i, t)| {
                 let what = match i {
-                    0 => "The game's own look",
-                    1 => "No grain, chromatic aberration, lens distortion; 85% parked cars",
-                    2 => "+ no motion blur, lens flares, DoF; 75% traffic",
-                    3 => "+ no bloom, vignette; 50% traffic, no rain, cull past 300 m",
-                    _ => "+ no local exposure; 25% traffic, cull past 200 m",
+                    0 => "tier.desc_ultra",
+                    1 => "tier.desc_high",
+                    2 => "tier.desc_medium",
+                    3 => "tier.desc_low",
+                    _ => "tier.desc_potato",
                 };
-                Row::action(t.name).detail(if i == c.tier { "ON" } else { "" }).description(what)
+                Row::action(t.name).detail(if i == c.tier { TR.t("common.on") } else { String::new() }).description(TR.t(what))
             })
             .collect(),
         TARGET => TARGETS
             .iter()
-            .map(|t| Row::action(format!("{t:.0} FPS")).detail(if *t == cfg.target_fps { "ON" } else { "" }))
+            .map(|t| Row::action(format!("{t:.0} FPS")).detail(if *t == cfg.target_fps { TR.t("common.on") } else { String::new() }))
             .collect(),
         RANGE => vec![
-            Row::action("Prettiest allowed").detail(TIERS[cfg.best].name),
-            Row::action("Lightest allowed").detail(TIERS[cfg.worst].name),
+            Row::action(TR.t("range.best")).detail(TIERS[cfg.best].name),
+            Row::action(TR.t("range.worst")).detail(TIERS[cfg.worst].name),
         ],
         WORLD => vec![
-            Row::action("Traffic density").detail(dens(cfg.ov.traffic)),
-            Row::action("Parked cars").detail(dens(cfg.ov.parked)),
-            Row::toggle("No rain", cfg.ov.no_rain || TIERS[c.tier].no_rain).description("Holds rain at 0 (tiers LOW and POTATO always do)"),
-            Row::toggle("Lock clear weather", cfg.ov.clear_weather),
-            Row::toggle("Keep game post-FX", cfg.ov.keep_postfx).description("Tiers change only density and culling"),
-            Row::toggle("Ambient culler", c.cull_radius().is_some()).description("Removes far-off ambient cars and people every 4 s"),
-            Row::action("Cull radius").detail(format!("{:.0} m", c.cull_radius().or(cfg.ov.cull_radius).unwrap_or(300.0))),
-            Row::action("Cull now").detail(format!("{} total", c.culled)),
+            Row::action(TR.t("world.traffic")).detail(dens(cfg.ov.traffic)),
+            Row::action(TR.t("world.parked")).detail(dens(cfg.ov.parked)),
+            Row::toggle(TR.t("world.no_rain"), cfg.ov.no_rain || TIERS[c.tier].no_rain).description(TR.t("world.no_rain_desc")),
+            Row::toggle(TR.t("world.clear_weather"), cfg.ov.clear_weather),
+            Row::toggle(TR.t("world.keep_postfx"), cfg.ov.keep_postfx).description(TR.t("world.keep_postfx_desc")),
+            Row::toggle(TR.t("world.culler"), c.cull_radius().is_some()).description(TR.t("world.culler_desc")),
+            Row::action(TR.t("world.cull_radius")).detail(format!("{:.0} m", c.cull_radius().or(cfg.ov.cull_radius).unwrap_or(300.0))),
+            Row::action(TR.t("world.cull_now")).detail(TR.f("common.total", &[("culled", &format!("{}", c.culled))])),
         ],
         BENCH => vec![
-            Row::action("Run 30 s"),
-            Row::action("Run 60 s"),
-            Row::action("Run 120 s"),
-            Row::action("Stop now"),
-            Row::action("Last result").detail(c.last_bench.clone().unwrap_or_else(|| String::from("none"))).description("avg / 1% / 0.1% FPS; all in mods\\viper_fps\\bench"),
+            Row::action(TR.f("bench.run", &[("seconds", "30")])),
+            Row::action(TR.f("bench.run", &[("seconds", "60")])),
+            Row::action(TR.f("bench.run", &[("seconds", "120")])),
+            Row::action(TR.t("bench.stop")),
+            Row::action(TR.t("bench.last"))
+                .detail(c.last_bench.clone().unwrap_or_else(|| TR.t("common.none")))
+                .description(TR.f("bench.last_desc", &[("path", "mods\\viper_fps\\bench")])),
         ],
         LAYOUT => vec![
-            Row::action("Move right"),
-            Row::action("Move left"),
-            Row::action("Move down"),
-            Row::action("Move up"),
-            Row::action("Bigger").detail(format!("{:.2}x", cfg.scale)),
-            Row::action("Smaller"),
-            Row::action("Top right corner"),
-            Row::action("Reset position"),
+            Row::action(TR.t("layout.right")),
+            Row::action(TR.t("layout.left")),
+            Row::action(TR.t("layout.down")),
+            Row::action(TR.t("layout.up")),
+            Row::action(TR.t("layout.bigger")).detail(format!("{:.2}x", cfg.scale)),
+            Row::action(TR.t("layout.smaller")),
+            Row::action(TR.t("layout.top_right")),
+            Row::action(TR.t("layout.reset")),
         ],
         STATS => {
             let s = &c.summary;
-            let d = |l: &str, v: String| Row::action(String::from(l)).detail(v);
+            let d = |key: &str, v: String| Row::action(TR.t(key)).detail(v);
             vec![
-                d("Average", format!("{:.1} fps  {:.2} ms", s.avg_fps, s.avg_ms)),
-                d("1% low", format!("{:.1} fps", s.low1_fps)),
-                d("0.1% low", format!("{:.1} fps", s.low01_fps)),
-                d("Median / P99", format!("{:.2} / {:.2} ms", s.median_ms, s.p99_ms)),
-                d("Min / Max", format!("{:.2} / {:.1} ms", s.min_ms, s.max_ms)),
-                d("Jitter", format!("{:.2} ms", s.jitter_ms)),
-                d("Stutter", format!("{:.2}%", s.stutter_pct)),
-                d("Samples", format!("{} in window, {} total", s.samples, c.ring.total)),
-                d("Hitches", format!("{} (>{:.0} ms)", c.spike_total, cfg.spike_ms)),
-                d("Pools", format!("{} peds {} veh {} obj", c.pools.0, c.pools.1, c.pools.2)),
-                d("Mod cost", format!("{:.2} ms per second", c.cost_last_us as f32 / 1000.0)),
-                d("Hitches this session", format!("{}", c.hitches_session)),
-                d("Speed / camera turn", format!("{:.0} km/h / {:.0} deg/s", c.ctx.speed * 3.6, c.ctx.cam_turn)),
-                d("Sessions / play", format!("{} / {:.0} min", c.data.sessions, c.data.play_ms as f32 / 60_000.0)),
-                d("Governor", match c.gov.banned_tier(now) {
-                    Some(b) => format!("avoiding {}", TIERS[b].name),
-                    None => String::from(if cfg.auto { "on" } else { "off" }),
+                d("stats.average", format!("{:.1} fps  {:.2} ms", s.avg_fps, s.avg_ms)),
+                d("stats.low1", format!("{:.1} fps", s.low1_fps)),
+                d("stats.low01", format!("{:.1} fps", s.low01_fps)),
+                d("stats.median_p99", format!("{:.2} / {:.2} ms", s.median_ms, s.p99_ms)),
+                d("stats.min_max", format!("{:.2} / {:.1} ms", s.min_ms, s.max_ms)),
+                d("stats.jitter", format!("{:.2} ms", s.jitter_ms)),
+                d("stats.stutter", format!("{:.2}%", s.stutter_pct)),
+                d("stats.samples", TR.f("stats.samples_value", &[("window", &format!("{}", s.samples)), ("total", &format!("{}", c.ring.total))])),
+                d("stats.hitches", format!("{} (>{:.0} ms)", c.spike_total, cfg.spike_ms)),
+                d(
+                    "stats.pools",
+                    TR.f(
+                        "stats.pools_value",
+                        &[("peds", &format!("{}", c.pools.0)), ("vehicles", &format!("{}", c.pools.1)), ("objects", &format!("{}", c.pools.2))],
+                    ),
+                ),
+                d("stats.mod_cost", TR.f("stats.mod_cost_value", &[("ms", &format!("{:.2}", c.cost_last_us as f32 / 1000.0))])),
+                d("stats.hitches_session", format!("{}", c.hitches_session)),
+                d(
+                    "stats.speed_turn",
+                    TR.f("stats.speed_turn_value", &[("speed", &format!("{:.0}", c.ctx.speed * 3.6)), ("turn", &format!("{:.0}", c.ctx.cam_turn))]),
+                ),
+                d(
+                    "stats.sessions_play",
+                    TR.f(
+                        "stats.sessions_play_value",
+                        &[("sessions", &format!("{}", c.data.sessions)), ("minutes", &format!("{:.0}", c.data.play_ms as f32 / 60_000.0))],
+                    ),
+                ),
+                d("stats.governor", match c.gov.banned_tier(now) {
+                    Some(b) => TR.f("stats.governor_avoiding", &[("tier", TIERS[b].name)]),
+                    None => TR.t(if cfg.auto { "common.on_lower" } else { "common.off_lower" }),
                 }),
             ]
         }
@@ -165,20 +189,21 @@ fn rows(id: u32, c: &Core, now: u64) -> Vec<Row> {
     }
 }
 
-fn title(id: u32) -> &'static str {
-    match id {
-        MAIN => "VIper FPS Framework",
-        TIER => "Quality tier",
-        TARGET => "Target FPS",
-        RANGE => "Auto-tune range",
-        WORLD => "World and density",
-        BENCH => "Benchmark",
-        LAYOUT => "Overlay position",
-        STATS => "Live stats",
-        INSIGHTS => "Insights",
-        STUTTER => "Stutter and flicker",
-        _ => "",
-    }
+fn title(id: u32) -> String {
+    let key = match id {
+        MAIN => "menu.title",
+        TIER => "menu.tier",
+        TARGET => "menu.target",
+        RANGE => "menu.range",
+        WORLD => "menu.world",
+        BENCH => "menu.bench",
+        LAYOUT => "menu.layout",
+        STATS => "menu.stats",
+        INSIGHTS => "menu.insights",
+        STUTTER => "menu.stutter",
+        _ => return String::new(),
+    };
+    TR.t(key)
 }
 
 fn page(id: u32, c: &Core, now: u64) -> Page {
@@ -223,16 +248,16 @@ impl MenuHandler for FpsMenu {
             (MAIN, 14) => c.reset_stats(),
             (MAIN, 15) => {
                 c.cfg.save(g)?;
-                let _ = g.notify("FPS framework settings saved");
+                let _ = g.notify(&TR.t("msg.saved"));
             }
             (MAIN, 16) => {
                 c.applied.reload(g)?;
                 c.apply(g)?;
-                let _ = g.notify("perf.xml reloaded");
+                let _ = g.notify(&TR.t("msg.reloaded"));
             }
             (MAIN, 17) => {
                 c.restore_defaults(g);
-                let _ = g.notify("Game defaults restored");
+                let _ = g.notify(&TR.t("msg.restored"));
             }
 
             (INSIGHTS, i) => {
@@ -243,10 +268,10 @@ impl MenuHandler for FpsMenu {
                 } else if i == n {
                     c.refresh_insights();
                     c.save_insights(g);
-                    let _ = g.notify("Insights written to mods\\viper_fps\\insights\\insights.txt");
+                    let _ = g.notify(&TR.f("msg.insights_written", &[("path", "mods\\viper_fps\\insights\\insights.txt")]));
                 } else if i == n + 1 {
                     c.reset_insights(g);
-                    let _ = g.notify("Insight data reset");
+                    let _ = g.notify(&TR.t("msg.insights_reset"));
                 }
             }
 
@@ -306,7 +331,7 @@ impl MenuHandler for FpsMenu {
             (WORLD, 7) => {
                 let r = c.cull_radius().or(c.cfg.ov.cull_radius).unwrap_or(300.0);
                 let (v, p) = c.cull(g, r, 64)?;
-                let _ = g.notify(&format!("Culled {v} vehicles, {p} people past {r:.0} m"));
+                let _ = g.notify(&crate::culled_text(v, p, r));
             }
 
             (BENCH, 0) => c.start_bench(g, 30),
