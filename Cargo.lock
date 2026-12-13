@@ -10,21 +10,21 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "viper"
-version = "0.2.21"
-source = "git+https://github.com/viper-community/viper?rev=5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec#5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec"
+version = "0.2.26-beta.2"
+source = "git+https://github.com/viper-community/viper?rev=fc22627062576d0d5efd2ab5049f503db78f516b#fc22627062576d0d5efd2ab5049f503db78f516b"
 dependencies = [
  "viper-rt",
 ]
 
 [[package]]
 name = "viper-layout"
-version = "0.2.21"
-source = "git+https://github.com/viper-community/viper?rev=5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec#5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec"
+version = "0.2.26-beta.2"
+source = "git+https://github.com/viper-community/viper?rev=fc22627062576d0d5efd2ab5049f503db78f516b#fc22627062576d0d5efd2ab5049f503db78f516b"
 
 [[package]]
 name = "viper-rt"
-version = "0.2.21"
-source = "git+https://github.com/viper-community/viper?rev=5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec#5b7217a2b0ff63ae8fddbaade1e9dc562175b8ec"
+version = "0.2.26-beta.2"
+source = "git+https://github.com/viper-community/viper?rev=fc22627062576d0d5efd2ab5049f503db78f516b#fc22627062576d0d5efd2ab5049f503db78f516b"
 dependencies = [
  "libm",
  "viper-layout",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "viper_fps"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "viper",
 ]

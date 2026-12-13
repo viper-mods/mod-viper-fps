@@ -438,7 +438,14 @@ impl Core {
         self.apply(g)?;
         viper::log!("viper_fps: tier {} -> {} ({why})", TIERS[from].name, TIERS[tier].name);
         if !self.cfg.overlay {
-            let _ = g.notify(&format!("FPS: {} ({why})", TIERS[tier].name));
+            let reason = match why {
+                "menu" => crate::TR.t("msg.reason_menu"),
+                "hotkey" => crate::TR.t("msg.reason_hotkey"),
+                "auto: below target" => crate::TR.t("msg.reason_below"),
+                "auto: headroom" => crate::TR.t("msg.reason_headroom"),
+                other => other.into(),
+            };
+            let _ = g.notify(&crate::TR.f("msg.tier_changed", &[("tier", TIERS[tier].name), ("reason", &reason)]));
         }
         Ok(())
     }
@@ -755,7 +762,7 @@ impl Core {
 
     pub fn start_bench(&mut self, g: &Game<'_>, seconds: u64) {
         self.bench = Some(Bench { started: g.now_ms(), duration_ms: seconds * 1000, frames: Vec::with_capacity(4096) });
-        let _ = g.notify(&format!("Benchmark: {seconds} s. Play normally."));
+        let _ = g.notify(&crate::TR.f("msg.bench_start", &[("seconds", &format!("{seconds}"))]));
         viper::log!("viper_fps: benchmark started ({seconds} s, tier {})", TIERS[self.tier].name);
     }
 
@@ -791,7 +798,11 @@ impl Core {
         all.push('\n');
         let _ = g.write_mod_file("bench/results.txt", all.as_bytes());
         viper::log!("viper_fps: benchmark {line}");
-        let _ = g.big_message("Benchmark done", &format!("AVG {:.1}  1% {:.1}  0.1% {:.1}", s.avg_fps, s.low1_fps, s.low01_fps), 6.0);
+        let result = crate::TR.f(
+            "msg.bench_result",
+            &[("avg", &format!("{:.1}", s.avg_fps)), ("low1", &format!("{:.1}", s.low1_fps)), ("low01", &format!("{:.1}", s.low01_fps))],
+        );
+        let _ = g.big_message(&crate::TR.t("msg.bench_done"), &result, 6.0);
         self.last_bench = Some(format!("{:.1} / {:.1} / {:.1}", s.avg_fps, s.low1_fps, s.low01_fps));
         self.data.add_bench(insights::Bench { tier: self.tier, avg: s.avg_fps, low1: s.low1_fps, low01: s.low01_fps });
         self.refresh_insights();

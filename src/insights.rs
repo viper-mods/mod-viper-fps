@@ -388,8 +388,34 @@ pub struct Insight {
     pub score: f32,
     /// Short, upper-case-safe, fits the overlay.
     pub title: String,
-    /// What to do about it.
+    /// What to do about it, in the player's language.
     pub action: String,
+    /// The same in English, for the report file.
+    pub action_en: String,
+}
+
+/// A text in the player's language and in English (the report file stays English).
+#[derive(Clone, Debug, PartialEq)]
+struct Tx {
+    loc: String,
+    en: String,
+}
+
+/// A number or other text that is the same in every language.
+fn lit(s: String) -> Tx {
+    Tx { loc: s.clone(), en: s }
+}
+
+/// The text for `key` with its placeholders filled, both ways.
+fn tx(key: &str, args: &[(&str, &Tx)]) -> Tx {
+    let loc: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.loc.as_str())).collect();
+    let en: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.en.as_str())).collect();
+    let en_text = crate::TR.lookup_in("en", key).unwrap_or_else(|| key.to_string());
+    Tx { loc: crate::TR.f(key, &loc), en: viper::i18n::fill(&en_text, &en) }
+}
+
+fn f1(v: f32) -> Tx {
+    lit(format!("{v:.1}"))
 }
 
 /// Frames needed on each side of a comparison before it is trusted.
@@ -423,29 +449,30 @@ fn extremes(d: &Data, family: &str) -> Option<(String, String)> {
     Some((present[present.len() - 1].clone(), present[0].clone()))
 }
 
-fn family_label(key: &str) -> String {
+fn family_label(key: &str) -> Tx {
     let (fam, n) = key.split_at(3);
     let i: usize = n.parse().unwrap_or(0);
-    match fam {
-        "veh" => format!("{}-{} VEHICLES", i * 100, i * 100 + 99).replace("300-399", "300+"),
-        "ped" => format!("{}-{} PEDS", i * 50, i * 50 + 49).replace("150-199", "150+"),
-        "obj" => format!("{}K-{}K OBJECTS", i * 2, i * 2 + 2).replace("6K-8K", "6K+"),
-        _ => key.to_string(),
-    }
+    let (label, range) = match fam {
+        "veh" => ("advice.label_vehicles", format!("{}-{}", i * 100, i * 100 + 99).replace("300-399", "300+")),
+        "ped" => ("advice.label_peds", format!("{}-{}", i * 50, i * 50 + 49).replace("150-199", "150+")),
+        "obj" => ("advice.label_objects", format!("{}K-{}K", i * 2, i * 2 + 2).replace("6K-8K", "6K+")),
+        _ => return lit(key.to_string()),
+    };
+    tx(label, &[("range", &lit(range))])
 }
 
 /// Everything the data says, best first. `target` is the target FPS, `auto` whether auto-tune is
 /// on, `tier` the tier in use.
 pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
     let mut out: Vec<Insight> = Vec::new();
-    let mut add = |score: f32, title: String, action: String| out.push(Insight { score, title, action });
+    let mut add = |score: f32, title: String, action: Tx| out.push(Insight { score, title, action: action.loc, action_en: action.en });
 
     let minutes = d.play_ms as f32 / 60_000.0;
     if d.all.frames < 5 * MIN_FRAMES {
         add(
             0.5,
             format!("COLLECTING DATA {:.0} MIN", minutes),
-            String::from("Play normally across areas, weather and tiers; advice sharpens with more data."),
+            tx("advice.collecting", &[]),
         );
     }
 
@@ -471,12 +498,14 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
         Some(i) => add(
             3.0 + if i != tier { 1.0 } else { 0.0 },
             format!("BEST LOOK AT {:.0} FPS: {}", target, TIERS[i].name),
-            format!(
-                "{} averages {:.1} fps (1% low {:.1}). Prettier tiers miss the target; lighter ones give up looks for nothing.{}",
-                TIERS[i].name,
-                d.tiers[i].acc.fps(),
-                d.tiers[i].low_fps(0.01),
-                if auto { " Set auto-tune's prettiest allowed to this, or turn auto off and pick it." } else { " Pick it in Quality tier." }
+            tx(
+                "advice.best_look",
+                &[
+                    ("tier", &lit(TIERS[i].name.to_string())),
+                    ("avg", &f1(d.tiers[i].acc.fps())),
+                    ("low", &f1(d.tiers[i].low_fps(0.01))),
+                    ("next_step", &tx(if auto { "advice.best_look_auto" } else { "advice.best_look_manual" }, &[])),
+                ],
             ),
         ),
         None if any_tier => {
@@ -484,9 +513,9 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 6.0,
                 format!("TARGET {:.0} OUT OF REACH", target),
-                format!(
-                    "Best seen is {:.1} fps at {}. Set target to {:.0}, or raise headroom outside the mod: DLSS performance mode or frame generation in VIctory's F1 settings, a lower output resolution, closing background apps.",
-                    best_fps.1, TIERS[best_fps.0].name, reach
+                tx(
+                    "advice.out_of_reach",
+                    &[("best", &f1(best_fps.1)), ("tier", &lit(TIERS[best_fps.0].name.to_string())), ("reach", &lit(format!("{reach:.0}")))],
                 ),
             );
         }
@@ -503,16 +532,20 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 2.5,
                 format!("{} ADDS NOTHING OVER {}", TIERS[i].name, TIERS[i - 1].name),
-                format!(
-                    "{:+}% avg, {:+}% 1% low. Here the GPU isn't the limit for that step: keep {} (set auto's lightest allowed to it) and look at traffic, crowds and streaming instead.",
-                    pct(gain), pct(low_gain), TIERS[i - 1].name
+                tx(
+                    "advice.adds_nothing",
+                    &[
+                        ("avg", &lit(format!("{:+}", pct(gain)))),
+                        ("low", &lit(format!("{:+}", pct(low_gain)))),
+                        ("tier", &lit(TIERS[i - 1].name.to_string())),
+                    ],
                 ),
             );
         } else if gain >= 0.10 || low_gain >= 0.15 {
             add(
                 1.5,
                 format!("{} GIVES +{}% OVER {}", TIERS[i].name, pct(gain), TIERS[i - 1].name),
-                format!("1% low {:+}%. A worthwhile step when you need frames.", pct(low_gain)),
+                tx("advice.gives", &[("low", &lit(format!("{:+}", pct(low_gain))))]),
             );
         }
     }
@@ -525,19 +558,19 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
                 add(
                     4.5,
                     format!("AUTO SITS AT {} {}% OF TIME", TIERS[i].name, pct(share)),
-                    String::from("The target is above what this PC does; lower it a step or two so auto-tune can keep better looks."),
+                    tx("advice.auto_bottom", &[]),
                 );
             } else if share > 0.5 {
-                add(1.0, format!("AUTO SETTLES ON {} {}%", TIERS[i].name, pct(share)), String::from("That is your natural tier at this target."));
+                add(1.0, format!("AUTO SETTLES ON {} {}%", TIERS[i].name, pct(share)), tx("advice.auto_settles", &[]));
             }
         }
     }
 
     // --- world load -----------------------------------------------------------------------
     for (fam, what, fix) in [
-        ("veh", "TRAFFIC", "Traffic density 50% (World menu) or tier MEDIUM+, and the hitch damper."),
-        ("ped", "CROWDS", "Ambient culler on with a 200-300 m radius; tiers LOW and POTATO do this."),
-        ("obj", "OBJECT LOAD", "Dense props are map streaming: the speed guard and hitch damper help; avoid parking piles of cars."),
+        ("veh", "TRAFFIC", "advice.fix_traffic"),
+        ("ped", "CROWDS", "advice.fix_crowds"),
+        ("obj", "OBJECT LOAD", "advice.fix_objects"),
     ] {
         if let Some((hi, lo)) = extremes(d, fam) {
             if let Some((cost, hr, _, _)) = compare(d, &hi, &lo) {
@@ -545,9 +578,15 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
                     add(
                         2.0 + cost * 10.0 + (hr - 1.0).max(0.0) * 0.5,
                         format!("{what} COSTS {}% FPS", pct(cost.max(0.0))),
-                        format!(
-                            "At {} vs {}: {}% fewer fps, {:.1}x the hitches. {fix}",
-                            family_label(&hi), family_label(&lo), pct(cost.max(0.0)), hr
+                        tx(
+                            "advice.load_cost",
+                            &[
+                                ("busy", &family_label(&hi)),
+                                ("quiet", &family_label(&lo)),
+                                ("cost", &lit(format!("{}", pct(cost.max(0.0))))),
+                                ("ratio", &f1(hr)),
+                                ("fix", &tx(fix, &[])),
+                            ],
                         ),
                     );
                 }
@@ -557,14 +596,14 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
 
     // --- weather --------------------------------------------------------------------------
     for (k, what, fix) in [
-        ("wx_rain", "RAIN", "Turn on No rain (World menu): rain particles and wet surfaces go."),
-        ("wx_storm", "STORMS", "Lock clear weather while you need frames."),
-        ("wx_fog", "FOG", "Lock clear weather; volumetric fog is expensive."),
-        ("wx_cloud", "CLOUDS", "Lock clear weather if it matters to you."),
+        ("wx_rain", "RAIN", "advice.fix_rain"),
+        ("wx_storm", "STORMS", "advice.fix_storms"),
+        ("wx_fog", "FOG", "advice.fix_fog"),
+        ("wx_cloud", "CLOUDS", "advice.fix_clouds"),
     ] {
         if let Some((cost, hr, _, _)) = compare(d, k, "wx_clear") {
             if cost > 0.06 || hr > 2.0 {
-                add(1.5 + cost * 10.0, format!("{what} COSTS {}% FPS", pct(cost.max(0.0))), format!("{:.1}x the hitches vs clear. {fix}", hr));
+                add(1.5 + cost * 10.0, format!("{what} COSTS {}% FPS", pct(cost.max(0.0))), tx("advice.weather_cost", &[("ratio", &f1(hr)), ("fix", &tx(fix, &[]))]));
             }
         }
     }
@@ -575,10 +614,7 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 3.0 + (hr - 1.0).max(0.0) * 0.5,
                 format!("FAST DRIVING HITCHES {:.1}X", hr),
-                format!(
-                    "{:.1} hitches/min when fast, {}% fewer fps. That is world streaming. Turn on the speed guard; keep the game and VIctory's shader cache on an SSD; lower traffic.",
-                    b.hitches_per_min(), pct(cost.max(0.0))
-                ),
+                tx("advice.fast_driving", &[("rate", &f1(b.hitches_per_min())), ("cost", &lit(format!("{}", pct(cost.max(0.0)))))]),
             );
         }
     }
@@ -587,26 +623,23 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 2.5,
                 format!("FAST CAMERA TURNS HITCH {:.1}X", hr),
-                format!(
-                    "{}% fewer fps while spinning the camera: newly visible areas stream and compile shaders. Shaders settle after first visits; lower mouse sensitivity or traffic helps meanwhile.",
-                    pct(cost.max(0.0))
-                ),
+                tx("advice.camera", &[("cost", &lit(format!("{}", pct(cost.max(0.0)))))]),
             );
         }
     }
     if let Some((cost, _, _, _)) = compare(d, "night", "day") {
         if cost > 0.10 {
-            add(1.2, format!("NIGHT COSTS {}% FPS", pct(cost)), String::from("Lights and reflections: tier LOW removes bloom, which shines most at night."));
+            add(1.2, format!("NIGHT COSTS {}% FPS", pct(cost)), tx("advice.night", &[]));
         }
     }
     if let Some((cost, _, _, _)) = compare(d, "inside", "outside") {
         if cost > 0.10 {
-            add(1.0, format!("INTERIORS COST {}% FPS", pct(cost)), String::from("Interior lighting is heavy; a tier step helps there."));
+            add(1.0, format!("INTERIORS COST {}% FPS", pct(cost)), tx("advice.interiors", &[]));
         }
     }
     if let Some((_, hr, _, _)) = compare(d, "damp_on", "damp_off") {
         if hr < 0.8 {
-            add(1.0, format!("DAMPER CUTS HITCHES {}%", pct(1.0 - hr)), String::from("Keep the hitch damper on."));
+            add(1.0, format!("DAMPER CUTS HITCHES {}%", pct(1.0 - hr)), tx("advice.damper", &[]));
         }
     }
 
@@ -618,9 +651,9 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 4.0,
                 String::from("FRAME PACING UNEVEN"),
-                format!(
-                    "Frame times swing {:.1} ms around {:.1} ms: that reads as stutter even at a fine average. Cap FPS in VIctory's F1 settings near your 1% low (try {:.0}); if you see flicker or ghosting, turn frame generation off.",
-                    j, avg, round5(d.tiers[tier].low_fps(0.01).max(20.0))
+                tx(
+                    "advice.pacing",
+                    &[("swing", &f1(j)), ("avg", &f1(avg)), ("cap", &lit(format!("{:.0}", round5(d.tiers[tier].low_fps(0.01).max(20.0)))))],
                 ),
             );
         }
@@ -629,7 +662,7 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 3.5,
                 format!("{:.0} HITCHES PER MINUTE", hpm),
-                String::from("Turn on the hitch damper; lower traffic; the hotspot list shows where."),
+                tx("advice.hitches", &[]),
             );
         }
     }
@@ -644,7 +677,7 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
         add(
             2.0,
             format!("HOTSPOT {:.0},{:.0}: {} HITCHES", x, y, a.hitches),
-            format!("{:.1}x the usual hitch rate, {:.1} fps there. Expect stutter in this area; the damper softens it.", a.hitch_rate() / global, a.fps()),
+            tx("advice.hotspot", &[("ratio", &f1(a.hitch_rate() / global)), ("fps", &f1(a.fps()))]),
         );
     }
 
@@ -654,9 +687,9 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 1.3,
                 format!("BENCH {} VS {}: {:+}%", TIERS[last.tier].name, TIERS[prev.tier].name, pct(last.avg / prev.avg.max(0.01) - 1.0)),
-                format!(
-                    "avg {:.1} vs {:.1}, 1% low {:.1} vs {:.1}. Same route both times makes this exact.",
-                    last.avg, prev.avg, last.low1, prev.low1
+                tx(
+                    "advice.bench",
+                    &[("avg", &f1(last.avg)), ("prev_avg", &f1(prev.avg)), ("low", &f1(last.low1)), ("prev_low", &f1(prev.low1))],
                 ),
             );
         }
@@ -669,7 +702,7 @@ pub fn analyze(d: &Data, target: f32, auto: bool, tier: usize) -> Vec<Insight> {
             add(
                 2.0,
                 format!("MOD COSTS {:.2} MS PER TICK", us / 1000.0),
-                String::from("Turn off the graph or full stats, or the culler, to lighten it."),
+                tx("advice.mod_cost", &[]),
             );
         }
     }
@@ -708,7 +741,7 @@ pub fn report(d: &Data, target: f32, auto: bool, tier: usize) -> String {
     }
     s += "\nAdvice (most useful first)\n";
     for (n, i) in analyze(d, target, auto, tier).iter().enumerate() {
-        s += &format!("{:>2}. {}\n    {}\n", n + 1, i.title, i.action);
+        s += &format!("{:>2}. {}\n    {}\n", n + 1, i.title, i.action_en);
     }
     s
 }

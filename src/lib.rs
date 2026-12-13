@@ -57,6 +57,43 @@ use viper::{Chord, Flow, Key, Mod};
 use crate::fw::Core;
 use crate::menu_ui::{FpsMenu, Shared};
 
+/// The mod's in-game text, one table per language (see `i18n/en.toml`).
+pub(crate) static TR: viper::i18n::Strings = viper::i18n::Strings::new(&[
+    ("en", include_str!("../i18n/en.toml")),
+    ("es", include_str!("../i18n/es.toml")),
+    ("pt-BR", include_str!("../i18n/pt-BR.toml")),
+    ("fr", include_str!("../i18n/fr.toml")),
+    ("de", include_str!("../i18n/de.toml")),
+    ("it", include_str!("../i18n/it.toml")),
+    ("ru", include_str!("../i18n/ru.toml")),
+    ("pl", include_str!("../i18n/pl.toml")),
+    ("tr", include_str!("../i18n/tr.toml")),
+    ("uk", include_str!("../i18n/uk.toml")),
+    ("nl", include_str!("../i18n/nl.toml")),
+    ("cs", include_str!("../i18n/cs.toml")),
+    ("sv", include_str!("../i18n/sv.toml")),
+    ("da", include_str!("../i18n/da.toml")),
+    ("nb", include_str!("../i18n/nb.toml")),
+    ("fi", include_str!("../i18n/fi.toml")),
+    ("ro", include_str!("../i18n/ro.toml")),
+    ("hu", include_str!("../i18n/hu.toml")),
+    ("el", include_str!("../i18n/el.toml")),
+    ("id", include_str!("../i18n/id.toml")),
+    ("vi", include_str!("../i18n/vi.toml")),
+]);
+
+/// "Culled 3 vehicles, 2 people past 300 m", in the player's language.
+pub(crate) fn culled_text(vehicles: usize, people: usize, radius: f32) -> alloc::string::String {
+    TR.f(
+        "msg.culled",
+        &[
+            ("vehicles", &TR.n("msg.culled_vehicles", vehicles as u64, &[])),
+            ("people", &TR.n("msg.culled_people", people as u64, &[])),
+            ("radius", &alloc::format!("{radius:.0}")),
+        ],
+    )
+}
+
 /// Microseconds on a monotonic clock (the mod times its own work with it).
 fn now_us() -> u64 {
     viper::__private::rt::sys::now_us()
@@ -147,7 +184,7 @@ fn register(m: &mut Mod) {
         let mut core = c.borrow_mut();
         let on = !core.cfg.auto;
         core.set_auto(on);
-        g.notify(if on { "FPS auto-tune ON" } else { "FPS auto-tune OFF" })
+        g.notify(&TR.t(if on { "msg.auto_on" } else { "msg.auto_off" }))
     });
 
     let c = core.clone();
@@ -155,7 +192,7 @@ fn register(m: &mut Mod) {
         let mut core = c.borrow_mut();
         let next = (core.tier + 1) % tiers::TIERS.len();
         core.set_tier(g, next, "hotkey")?;
-        g.notify(&alloc::format!("Quality tier: {}", tiers::TIERS[next].name))
+        g.notify(&TR.f("msg.tier", &[("tier", tiers::TIERS[next].name)]))
     });
 
     let c = core.clone();
@@ -174,7 +211,7 @@ fn register(m: &mut Mod) {
         let mut core = c.borrow_mut();
         let r = core.cull_radius().or(core.cfg.ov.cull_radius).unwrap_or(300.0);
         let (v, p) = core.cull(g, r, 64)?;
-        g.notify(&alloc::format!("Culled {v} vehicles, {p} people past {r:.0} m"))
+        g.notify(&culled_text(v, p, r))
     });
 
     let c = core.clone();
@@ -182,7 +219,7 @@ fn register(m: &mut Mod) {
         let mut core = c.borrow_mut();
         core.refresh_insights();
         core.save_insights(g);
-        g.notify("Insights written to mods\\viper_fps\\insights\\insights.txt")
+        g.notify(&TR.f("msg.insights_written", &[("path", "mods\\viper_fps\\insights\\insights.txt")]))
     });
 
     let c = core.clone();
@@ -194,6 +231,6 @@ fn register(m: &mut Mod) {
     let c = core;
     m.unbound_action("fps_restore", move |g| {
         c.borrow_mut().restore_defaults(g);
-        g.notify("Game defaults restored")
+        g.notify(&TR.t("msg.restored"))
     });
 }
