@@ -89,3 +89,7 @@ The VIper store builds every release from this repository on GitHub Actions. Bum
 through a pull request. See
 [docs/mod-repos.md](https://github.com/viper-community/viper/blob/main/docs/mod-repos.md).
 Don't edit `.github/` or `CODEOWNERS`: they come from the VIper template.
+
+## Credits
+
+- **Squirtles** ([GitHub](https://github.com/Squirtles), [Discord](https://discord.gg/squirtles), [Website](https://squirtles.org), [X](https://x.com/SquirtIes)) — author
